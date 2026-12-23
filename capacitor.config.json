@@ -1,0 +1,6 @@
+{
+  "appId": "de.foxrun.app",
+  "appName": "Fox Run",
+  "webDir": "www",
+  "android": { "backgroundColor": "#ff8a2b" }
+}
