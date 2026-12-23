@@ -39,7 +39,11 @@ h1{margin:0;font-weight:900;font-size:clamp(58px,20vw,104px);line-height:.86;col
 .by{font-size:14px;color:#fff;font-weight:700;text-shadow:0 1px 0 var(--ink),0 0 5px var(--ink)}
 .tr{display:flex;gap:10px;align-items:center}
 .seg{display:flex;background:var(--cream);border:3px solid var(--ink);border-radius:16px;overflow:hidden;font-weight:800}
-.seg button{min-width:48px;height:46px;padding-top:4px}.seg button[aria-pressed=true]{background:var(--orange)}
+.seg button{min-width:62px;height:46px;padding:4px 14px 0}
+.real #g{background:#16201a}
+body.real::after{content:'';position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(8,10,6,.42))}
+.ui,#toast{z-index:2}
+#wait{position:fixed;inset:0;z-index:25;display:none;place-items:center;background:#16201a;color:var(--cream);font-weight:800;font-size:20px}#wait.on{display:grid}.seg button[aria-pressed=true]{background:var(--orange)}
 .v3 #duck{display:none}
 /* Anzeige im Spiel */
 #hud{pointer-events:none}
@@ -102,11 +106,12 @@ input.sw:checked{background:var(--green)}input.sw:checked::after{left:29px}
 
 <div class="ui" id="menu">
   <div class="top"><div class="purse"><span class="coin"></span><span data-coins>0</span></div>
-    <div class="tr"><div class="seg" id="seg" role="group" aria-label="Ansicht"><button data-act="view" data-v="3d">3D</button><button data-act="view" data-v="2d">2D</button></div>
+    <div class="tr">
     <button class="btn ico" data-act="settings" aria-label="Einstellungen"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></div></div>
   <div class="ttl"><h1>Fox<br> Run</h1><div class="best" id="best"></div></div>
   <div class="acts">
     <button class="btn go" data-act="play">Losrennen</button>
+    <div class="seg" id="seg" role="group" aria-label="Ansicht"><button data-act="view" data-v="real">Echt</button><button data-act="view" data-v="3d">Comic</button><button data-act="view" data-v="2d">2D</button></div>
     <div class="row"><button class="btn" data-act="shop">Laden</button><button class="btn" data-act="tasks">Aufgaben</button></div>
     <div class="by">Design by Mr.Fox</div>
   </div>
@@ -123,10 +128,13 @@ input.sw:checked{background:var(--green)}input.sw:checked::after{left:29px}
 
 <div class="ui shade" id="sheet"><div class="card" id="card" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
+<div id="wait" role="status">Wald wächst …</div>
 <div id="splash"><svg viewBox="0 0 100 97"><path fill="#fff3dc" stroke="#3a1d0c" stroke-width="4" stroke-linejoin="round" d="M12 8 38 28h24L88 8l5 42-43 43L7 50z"/><path fill="#ff8a2b" d="M14 12 37 31h26l23-19 4 38-28 9-12 14-12-14-28-9z"/><path fill="#3a1d0c" d="m29 46 14 6-12 3zm42 0-14 6 12 3zM43 80h14l-7 11z"/></svg>Design by Mr.Fox</div>
 
 <script src="three.min.js"></script>
 <script src="spiel3d.js"></script>
+<script src="fuchs-modell.js"></script>
+<script src="spiel-echt.js"></script>
 <script>
 {
 'use strict';
@@ -157,9 +165,10 @@ const TASKS={
  pilz:{t:n=>'Hüpfe auf '+fmt(n)+' Pilze',g:l=>4+l*6},
  pow:{t:n=>'Sammle '+fmt(n)+' Extras ein',g:l=>3+l*4}};
 const reward=l=>30+l*25;
-const DEF={coins:0,best:0,skin:'rot',own:['rot'],up:{},lvl:{},tasks:[{k:'lauf',p:0},{k:'jump',p:0},{k:'coin',p:0}],tut:0,tut3:0,best3:0,view:'3d',snd:true,mus:true,vib:true,autoUpd:true};
+const DEF={coins:0,best:0,skin:'rot',own:['rot'],up:{},lvl:{},tasks:[{k:'lauf',p:0},{k:'jump',p:0},{k:'coin',p:0}],tut:0,tut3:0,best3:0,view:'real',r1:0,snd:true,mus:true,vib:true,autoUpd:true};
 let S=Object.assign({},DEF);
 try{S=Object.assign(S,JSON.parse(localStorage.getItem('fr-save')||'{}'));}catch(e){}
+if(!S.r1){S.r1=1;if(S.view==='3d')S.view='real';} // neue Ansicht einmal zeigen
 const save=()=>{try{localStorage.setItem('fr-save',JSON.stringify(S));}catch(e){}};
 const skin=()=>SKINS.find(s=>s.id===S.skin)||SKINS[0];
 
@@ -556,7 +565,7 @@ function frame(t){
   const dt=clamp((t-last)/1000,0,.05);last=t;
   if(mode==='run'){acc+=dt;while(acc>=1/120){(v3?D3.step:step1)(1/120);acc-=1/120;if(mode!=='run')break;}}
   const rd=mode==='pause'||mode==='over'?dt*.0001:dt;
-  if(v3){const h=D3.render(rd);if(mode==='run'||mode==='pause')hud(h);}else render(rd);
+  if(v3){let h='';try{h=D3.render(rd);}catch(e){if(!realOn)throw e;console.error(e);S.view='3d';save();setView();toast('Die echte Ansicht läuft auf diesem Gerät nicht. Du siehst jetzt den Comic-Stil.');}if(mode==='run'||mode==='pause')hud(h);}else render(rd);
   music();
   requestAnimationFrame(frame);
 }
@@ -626,7 +635,7 @@ function settings(){
   sheet('<div class="hd"><h2>Einstellungen</h2>'+X_+'</div>'+sw('mus','Musik')+sw('snd','Geräusche')+sw('vib','Vibration')+
     '<div class="li"><div>Steuerung<small>'+(v3?'Seitlich wischen: Spur wechseln. Tippen oder nach oben wischen: springen. Nochmal in der Luft: Doppelsprung. Nach unten wischen: ducken.':'Tippen: springen. In der Luft nochmal tippen: Doppelsprung. Nach unten wischen oder Pfeilknopf: ducken.')+'</small></div></div>'+
     (isNative()?sw('autoUpd','Updates automatisch suchen','Die Installation bestätigst du selbst')+'<div class="li"><div>App-Update<small>'+(appVer?'Version '+appVer.code:'')+'</small></div><button class="btn" data-act="upd">Prüfen</button></div>':'')+
-    '<p class="sub">Fox Run · Design by Mr.Fox</p>');
+    '<p class="sub">Fox Run · Design by Mr.Fox</p><p class="sub" style="font-size:13px">Fuchsmodell „Fox“: PixelMannen (CC0), Bewegung von tomkranis, Umwandlung von @AsoboStudio und @scurest (CC BY 4.0), von uns verfeinert.</p>');
 }
 
 /* ================= App-Update über GitHub ================= */
@@ -670,7 +679,7 @@ async function doUpdate(){
 
 /* ================= Eingaben ================= */
 const ACT={
- view(v){if(v==='3d'&&!D3)return;S.view=v;save();setView();},
+ view(v){if(v!=='2d'&&!D3)return;S.view=v;save();setView();},
  play,menu:toMenu,pause,revive,finish,settings,shop,tasks,shop2(){toMenu();shop();},
  resume(){closeSheet();acc=0;mode='run';show();},close(){closeSheet();show();},
  buy(v){const s=SKINS.find(s=>s.id===v);if(S.coins<s.c||S.own.includes(v))return;S.coins-=s.c;S.own=S.own.concat(v);S.skin=v;save();sfx('buy');reshop();},
@@ -720,13 +729,16 @@ function foxBack(){
 window.foxBack=foxBack;
 window.FoxRun={get G(){return G;},get mode(){return mode;},get S(){return S;},get D3(){return D3;},step:step1,jump,duck,cut,W:()=>W}; // für Tests
 
+let realOn=false;
 function setView(){
-  v3=!!D3&&S.view!=='2d';gl.hidden=!v3;cv.hidden=v3;document.body.classList.toggle('v3',v3);
-  document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='3d')===v3));toMenu();
+  v3=!!D3&&S.view!=='2d';const rl=v3&&S.view==='real';
+  if(rl&&!D3.real){$('#wait').classList.add('on');setTimeout(()=>{realOn=true;requestAnimationFrame(()=>requestAnimationFrame(()=>$('#wait').classList.remove('on')));},60);}else realOn=rl;
+  document.body.classList.toggle('real',rl);gl.hidden=!v3;cv.hidden=v3;document.body.classList.toggle('v3',v3);
+  document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===(rl?'real':v3?'3d':'2d')));toMenu();
 }
 try{
   D3=window.makeFox3D(gl,{lerp,clamp,rnd,pick,hash,calm,BIO,UPS,PCOL,upDur,save,sfx,buzz,toast,fmt,skin,over,auto:!/[?&]fest/.test(location.search),
-    icon(g,k){const o=X;X=g;powIcon(k);X=o;},get S(){return S;},get mode(){return mode;}});
+    icon(g,k){const o=X;X=g;powIcon(k);X=o;},get S(){return S;},get mode(){return mode;},get real(){return realOn;}});
 }catch(e){D3=null;$('#seg').hidden=true;$('#seg').style.display='none';console.warn('3D nicht möglich: '+e.message);}
 camX=W*.46;setView();requestAnimationFrame(t=>{last=t;frame(t);});
 setTimeout(()=>$('#splash').classList.add('off'),900);
